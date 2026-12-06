@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2457d6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>Trade Log</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <h1 id="appTitle">📈 Trade Log</h1>
+        <button type="button" class="pill local" id="syncPill" title="Connection status">
+          <span class="dot"></span>
+          <span id="syncText">Local Mode</span>
+        </button>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="sm" id="whoBtn" title="Set your trader name">👤 <span id="whoName">Set Name</span></button>
+        <button type="button" class="icon-btn" id="refreshBtn" title="Refresh from Google Sheet">↻</button>
+        <button type="button" class="icon-btn" id="themeBtn" title="Toggle theme">🌓</button>
+        <button type="button" class="icon-btn" id="settingsBtn" title="Google Sheet & App Settings">⚙</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="w">
+    <div class="banner" id="installBanner" hidden>
+      <span>📲 Install <b>Trade Log</b> on your phone for quick app-like access.</span>
+      <div style="display:flex;gap:6px">
+        <button type="button" class="p sm" id="installBtn">Install App</button>
+        <button type="button" class="sm" id="dismissInstallBtn">Dismiss</button>
+      </div>
+    </div>
+
+    <div class="banner warn" id="setupBanner" hidden>
+      <span>Running in <b>Local Mode</b> (saved on this device only). Connect a Google Sheet in Settings so all users share trades.</span>
+      <button type="button" class="sm" id="openSetupBtn">Connect Google Sheet</button>
+    </div>
+
+    <section class="stats" id="stats" aria-label="Summary statistics"></section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2 id="ft">Add a trade</h2>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="sm" id="nowBtn" title="Fill current date and time">🕒 Now</button>
+          <button type="button" class="sm" id="toggleFormBtn" aria-expanded="true">Hide</button>
+        </div>
+      </div>
+
+      <form id="f" class="trade-form">
+        <label>Buy / Sell
+          <select id="side" required>
+            <option value="Buy">Buy</option>
+            <option value="Sell">Sell</option>
+          </select>
+        </label>
+        <label>Entry Point
+          <input id="entry" type="number" step="any" inputmode="decimal" required>
+        </label>
+        <label>Exit Point
+          <input id="exit" type="number" step="any" inputmode="decimal" required>
+        </label>
+        <label>Stop Loss / Points
+          <input id="pts" type="number" step="any" inputmode="decimal" placeholder="auto">
+        </label>
+        <label>Lot Size
+          <input id="lot" type="number" step="any" inputmode="decimal" required>
+        </label>
+        <label>Net P&amp;L (USD)
+          <input id="pnl" type="number" step="any" inputmode="decimal" required>
+        </label>
+        <label>Strategy
+          <input id="strat" list="sl" placeholder="e.g. OHCL Indicator">
+          <datalist id="sl"></datalist>
+        </label>
+        <label>Status
+          <select id="status">
+            <option value="">—</option>
+            <option value="Target">Target</option>
+            <option value="SL Hit">SL Hit</option>
+            <option value="Manual Exit">Manual Exit</option>
+            <option value="Open">Open</option>
+          </select>
+        </label>
+        <label>Start date
+          <input id="d1" type="date" required>
+        </label>
+        <label>Start time
+          <input id="t1" type="time" required>
+        </label>
+        <label>End date
+          <input id="d2" type="date">
+        </label>
+        <label>End time
+          <input id="t2" type="time">
+        </label>
+        <label>Entered By
+          <input id="by" type="text" placeholder="Your name">
+        </label>
+        <div class="bar">
+          <button class="p" type="submit" id="sv">Save trade</button>
+          <button type="button" id="cx" hidden>Cancel edit</button>
+        </div>
+      </form>
+      <div class="msg" id="fm"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>All trades <span class="msg" id="tradeCount" style="margin:0;font-weight:400"></span></h2>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="sm" id="ex" hidden>Export CSV</button>
+        </div>
+      </div>
+
+      <div class="filters">
+        <input id="qSearch" type="search" placeholder="Search strategy, trader, status…">
+        <select id="qSide" aria-label="Filter by side">
+          <option value="">All Sides</option>
+          <option value="Buy">Buy</option>
+          <option value="Sell">Sell</option>
+        </select>
+        <select id="qStatus" aria-label="Filter by status">
+          <option value="">All Status</option>
+          <option value="Target">Target</option>
+          <option value="SL Hit">SL Hit</option>
+          <option value="Manual Exit">Manual Exit</option>
+          <option value="Open">Open</option>
+        </select>
+        <select id="qBy" aria-label="Filter by trader">
+          <option value="">All Traders</option>
+        </select>
+      </div>
+
+      <div class="mobile-list" id="mobileList"></div>
+
+      <div class="sc">
+        <table>
+          <thead>
+            <tr>
+              <th>Sr</th>
+              <th>Side</th>
+              <th>Entry</th>
+              <th>Exit</th>
+              <th>SL / Pts</th>
+              <th>Lot</th>
+              <th>Net P&amp;L</th>
+              <th>Strategy</th>
+              <th>Status</th>
+              <th>Date &amp; Time</th>
+              <th>By</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="tb"></tbody>
+        </table>
+      </div>
+      <div class="msg" id="lm">Loading…</div>
+    </section>
+  </main>
+
+  <dialog id="settingsModal">
+    <div class="modal-head">
+      <h2>⚙ Settings &amp; Google Sheets Sync</h2>
+      <button type="button" class="sm" id="closeSettingsBtn">Close</button>
+    </div>
+
+    <div class="modal-section">
+      <label>Your Trader Name (shown in "By" column)
+        <input id="setTraderName" type="text" placeholder="e.g. Kapil">
+      </label>
+    </div>
+
+    <div class="modal-section">
+      <label>Google Apps Script Web App URL
+        <input id="setScriptUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec">
+      </label>
+      <p class="help-text">
+        Deploy <code>google-apps-script/Code.gs</code> inside your Google Sheet (<b>Extensions → Apps Script → Deploy → Web app</b>, Access: <b>Anyone</b>), then paste the <code>/exec</code> URL here.
+        To pre-connect this URL for all users automatically, paste it in <code>config.js</code> before hosting.
+      </p>
+      <div class="row-btns">
+        <button type="button" class="p sm" id="saveSettingsBtn">Save &amp; Connect</button>
+        <button type="button" class="sm" id="testScriptBtn">Test Connection</button>
+        <button type="button" class="sm" id="useLocalBtn">Switch to Local Mode</button>
+      </div>
+      <div class="msg" id="settingsMsg"></div>
+    </div>
+
+    <div class="modal-section">
+      <h3 style="margin:0 0 6px;font-size:14px">Backup &amp; Migration</h3>
+      <p class="help-text">Export your trades as JSON or upload trades saved in Local Mode to your connected Google Sheet.</p>
+      <div class="row-btns">
+        <button type="button" class="sm" id="syncLocalToSheetBtn">Upload Local Trades to Sheet</button>
+        <button type="button" class="sm" id="exportJsonBtn">Export JSON</button>
+        <label class="sm" style="display:inline-flex;flex-direction:row;align-items:center;border:1px solid var(--bd);border-radius:10px;padding:6px 10px;min-height:34px;cursor:pointer;color:var(--tx)">
+          Import JSON
+          <input id="importJsonInput" type="file" accept="application/json,.json" hidden>
+        </label>
+      </div>
+    </div>
+
+    <div class="modal-section">
+      <h3 style="margin:0 0 6px;font-size:14px">Mobile App / APK Tip</h3>
+      <p class="help-text">
+        • <b>Android Chrome:</b> Tap menu (⋮) → <b>Install app</b> / <b>Add to Home screen</b>.<br>
+        • <b>iPhone Safari:</b> Tap Share → <b>Add to Home Screen</b>.<br>
+        • <b>Want an .APK file?</b> Host this site over HTTPS (e.g., GitHub Pages or Netlify) and paste the URL into <b>PWABuilder.com</b> to download a signed Android APK.
+      </p>
+    </div>
+  </dialog>
+
+  <script src="./config.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
